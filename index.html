@@ -84,7 +84,7 @@ html.lg .wrap{zoom:1.2}html.lg nav button{font-size:18px}
     <div class="card">
       <h2>Check entrance with AI</h2>
       <p class="note">Upload a photo of an entrance. AI identifies ramp, stairs, handrail and slope, then suggests a rating for the ramp criterion.</p>
-      <label for="cp">Place</label><select id="cp"></select>
+      <label for="cp">Place</label><select id="cp"></select><input id="cpo" class="hide" placeholder="Enter place name" aria-label="New place name" style="margin-top:8px">
       <label for="cf">Photo</label><input id="cf" type="file" accept="image/*">
       <img id="prev" class="prev" alt="Selected photo preview">
       <button class="full" id="analyze" disabled>Analyze photo</button>
@@ -96,7 +96,7 @@ html.lg .wrap{zoom:1.2}html.lg nav button{font-size:18px}
   <section id="report" class="tab">
     <div class="card">
       <h2>Report an accessibility issue</h2>
-      <label for="rp">Place</label><select id="rp"></select>
+      <label for="rp">Place</label><select id="rp"></select><input id="rpo" class="hide" placeholder="Enter place name" aria-label="New place name" style="margin-top:8px">
       <label for="rt">Issue</label>
       <select id="rt"><option value="ramp">Ramp broken or blocked</option><option value="entrance">Entrance too narrow or blocked</option><option value="lift">Lift not working</option><option value="toilet">Accessible toilet unavailable</option><option value="parking">No accessible parking</option></select>
       <label for="rd">What did you see?</label><textarea id="rd" rows="3" placeholder="Example: ramp has a gap near the gate"></textarea>
@@ -146,7 +146,9 @@ const cls=v=>v>=3.5?"good":v>=2?"mid":"bad";
 const lab=v=>v>=3.5?"Accessible":v>=2?"Partly accessible":"Poor access";
 const col=v=>`var(--${cls(v)})`;
 
-function fillSelects(){const o=P.map(p=>`<option value="${p.id}">${esc(p.name)}</option>`).join("");$("cp").innerHTML=o;$("rp").innerHTML=o}
+function fillSelects(a,b){const o=P.map(p=>`<option value="${p.id}">${esc(p.name)}</option>`).join("")+'<option value="other">Other (new place)</option>';$("cp").innerHTML=o;$("rp").innerHTML=o;if(a)$("cp").value=a;if(b)$("rp").value=b;togO()}
+function togO(){$("cpo").classList.toggle("hide",$("cp").value!=="other");$("rpo").classList.toggle("hide",$("rp").value!=="other")}
+function getPlace(s,i){const v=$(s).value;if(v!=="other")return P.find(x=>x.id==v);const n=$(i).value.trim();if(!n)return null;const p={id:Date.now(),name:n,area:"Other",lat:28.57+Math.random()*0.09,lng:77.19+Math.random()*0.10,c:{ramp:1,entrance:1,lift:1,toilet:1,parking:1},r:[]};P.push(p);$("cpo").value="";$("rpo").value="";fillSelects(p.id,p.id);return p}
 
 function drawMap(){
   const min=+$("mf").value,L=P.filter(p=>rate(p)>=min);
@@ -179,9 +181,9 @@ function all(){drawMap();drawDetail();drawReports();drawDash()}
 
 // reports
 $("sendRep").onclick=()=>{
-  const p=P.find(x=>x.id==$("rp").value),text=$("rd").value.trim();
+  const text=$("rd").value.trim();
   if(!text){$("rErr").textContent="Describe the problem in a few words.";return}
-  $("rErr").textContent="";p.r.push({type:$("rt").value,text,t:Date.now()});$("rd").value="";save();all();toast("Report added. Rating updated to "+rate(p));
+  $("rErr").textContent="";const p=getPlace("rp","rpo");if(!p){$("rErr").textContent="Enter the new place name.";return}p.r.push({type:$("rt").value,text,t:Date.now()});$("rd").value="";save();all();toast("Report added. Rating updated to "+rate(p));
 };
 
 // AI check
@@ -198,7 +200,7 @@ function manual(msg){
   $("aiOut").innerHTML=`<div class="ai"><p class="note">${esc(msg)}</p><label for="ms">Ramp rating (manual)</label><select id="ms"><option value="0">Not available (stairs only)</option><option value="1">Partial (steep or no handrail)</option><option value="2">Good (gentle slope, handrail)</option></select><button class="full alt" id="applyM">Apply rating</button></div>`;
   $("applyM").onclick=()=>apply(+$("ms").value);
 }
-function apply(s){const p=P.find(x=>x.id==$("cp").value);p.c.ramp=s;save();all();toast(p.name+" ramp set to "+LV[s]+". New rating "+rate(p))}
+function apply(s){const p=getPlace("cp","cpo");if(!p){toast("Enter the place name first");return}p.c.ramp=s;save();all();toast(p.name+" ramp set to "+LV[s]+". New rating "+rate(p))}
 $("analyze").onclick=async()=>{
   $("analyze").disabled=true;$("aiOut").innerHTML='<p class="note">Analyzing photo…</p>';
   try{
@@ -230,6 +232,8 @@ $("inBtn").onclick=async()=>{if(!dp)return;dp.prompt();try{await dp.userChoice}c
 window.addEventListener("appinstalled",()=>{$("inBtn").hidden=true});
 if("serviceWorker" in navigator&&location.protocol.indexOf("http")===0){navigator.serviceWorker.register("sw.js").catch(()=>{})}
 HI["Install app"]="ऐप इंस्टॉल करें";
+$("cp").onchange=togO;$("rp").onchange=togO;
+HI["Other (new place)"]="अन्य (नई जगह)";HI["Enter place name"]="जगह का नाम लिखें";
 fillSelects();all();
 </script>
 </body>
